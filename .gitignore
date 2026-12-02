@@ -5,3 +5,46 @@
 crash.log
 crash.*.log
 .env
+.venv
+collections
+# Terraform local/environment files
+*.tfvars
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+crash.log
+crash.*.log
+
+# Generated local outputs
+repository.arn
+repository.repository_url
+
+# Ansible
+.venv/
+
+# Terraform sensitive/local files
+*.tfvars
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+*.tfplan
+.terraform/
+crash.log
+crash.*.log
+
+# Generated Terraform outputs
+repository.arn
+repository.repository_url
+
+# Ansible
+.venv/
+
+# Installed Ansible collections and Python cache
+ansible/collections/
+**/__pycache__/
+*.py[cod]
+
+# Temporary security scan report
+gitleaks-report.json

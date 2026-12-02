@@ -178,3 +178,32 @@ resource "aws_vpc_security_group_ingress_rule" "alb_https" {
   cidr_ipv4         = "0.0.0.0/0"
 }
 
+# Jenkins Security Group
+resource "aws_security_group" "jenkins" {
+  name        = "${var.project_name}-${var.environment}-jenkins-sg"
+  description = "Security group for private Jenkins EC2 instance"
+  vpc_id      = aws_vpc.main.id
+
+  # No inbound connections required.
+  # Jenkins UI will be accessed through SSM port forwarding.
+  ingress = []
+
+  # Define outbound access separately.
+  egress = []
+
+  tags = {
+    Name = "${var.project_name}-${var.environment}-jenkins-sg"
+  }
+}
+
+# Allow outbound HTTPS
+resource "aws_vpc_security_group_egress_rule" "jenkins_https" {
+  security_group_id = aws_security_group.jenkins.id
+  description       = "Allow outbound HTTPS for GitHub, ECR and AWS APIs"
+
+  ip_protocol = "tcp"
+  from_port   = 443
+  to_port     = 443
+  cidr_ipv4   = "0.0.0.0/0"
+}
+

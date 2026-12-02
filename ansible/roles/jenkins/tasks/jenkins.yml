@@ -1,0 +1,24 @@
+---
+- name: Download Jenkins LTS repository
+  ansible.builtin.get_url:
+    url: https://pkg.jenkins.io/rpm-stable/jenkins.repo
+    dest: /etc/yum.repos.d/jenkins.repo
+    mode: "0644"
+
+- name: Import Jenkins repository signing key
+  ansible.builtin.rpm_key:
+    key: https://pkg.jenkins.io/rpm-stable/jenkins.io-2026.key
+    state: present
+
+- name: Install Jenkins
+  ansible.builtin.dnf:
+    name: jenkins
+    state: present
+    update_cache: true
+
+- name: Enable and start Jenkins
+  ansible.builtin.systemd_service:
+    name: jenkins
+    enabled: true
+    state: started
+    daemon_reload: true

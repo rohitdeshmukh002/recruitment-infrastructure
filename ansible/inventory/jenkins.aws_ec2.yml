@@ -1,0 +1,23 @@
+plugin: amazon.aws.aws_ec2
+
+profile: ansible-controller
+
+regions:
+  - ap-south-1
+
+filters:
+  instance-state-name: running
+  "tag:Project": recruitment
+  "tag:Environment": dev
+  "tag:Role": CI-Server
+
+use_deprecated_tags: false
+
+hostnames:
+  - instance-id
+
+groups:
+  jenkins: "ec2_tags.Role == 'CI-Server'"
+
+compose:
+  ansible_host: instance_id
