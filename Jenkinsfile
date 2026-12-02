@@ -65,7 +65,7 @@ pipeline {
                 env.SONAR_HOST_URL != 'http://SONARQUBE_SERVER:9000'
                 }
             }
-            steps {
+        steps {
                 withCredentials([
                     string(
                         credentialsId: 'sonarqube-token',
