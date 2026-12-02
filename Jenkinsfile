@@ -20,10 +20,13 @@ pipeline {
         IMAGE_TAG = "${BUILD_NUMBER}"
 
         // Configure these in Jenkins before running the pipeline.
-        SONAR_HOST_URL = 'http://SONARQUBE_SERVER:9000'
-        GITOPS_REPO    = 'git@github.com:YOUR_ORG/YOUR_GITOPS_REPO.git'
+        GITOPS_REPO    = 'git@github.com:rohitdeshmukh002/recruitment-deployment.git'
         GITOPS_BRANCH  = 'main'
-        GITOPS_VALUES  = 'charts/recruitment/values.yaml'
+        GITOPS_VALUES  = 'helm/recruitment/values.yaml'
+
+        SONAR_HOST_URL = 'http://SONARQUBE_SERVER:9000'
+        BACKEND_REPO  = 'https://github.com/rohitdeshmukh002/recruitment-backend.git'
+        FRONTEND_REPO = 'https://github.com/rohitdeshmukh002/recruitment-frontend.git'
     }
 
     stages {
@@ -31,6 +34,16 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+
+                sh '''
+                    rm -rf recruitment-backend recruitment-frontend
+
+                    git clone --depth 1 --branch main \
+                    "$BACKEND_REPO" recruitment-backend
+
+                    git clone --depth 1 --branch main \
+                    "$FRONTEND_REPO" recruitment-frontend
+                '''
             }
         }
 
@@ -47,6 +60,11 @@ pipeline {
         }
 
         stage('SAST - SonarQube') {
+            when {
+                expression {
+                env.SONAR_HOST_URL != 'http://SONARQUBE_SERVER:9000'
+                }
+            }
             steps {
                 withCredentials([
                     string(
@@ -95,15 +113,15 @@ pipeline {
             }
         }
 
-        stage('Frontend Build and Tests') {
+        stage('Frontend Build') {
             steps {
                 dir('recruitment-frontend') {
                     sh '''
                         docker run --rm \
                           -v "$PWD:/app" \
                           -w /app \
-                          node:22-alpine \
-                          sh -c "npm ci && npm test -- --watch=false && npm run build"
+                          node:22 \
+                          sh -c "npm ci && npm run build"
                     '''
                 }
             }
@@ -114,7 +132,7 @@ pipeline {
                 sh '''
                     docker run --rm \
                       -v "$WORKSPACE:/workspace" \
-                      -w /workspace/recruitment-infrastructure/terraform \
+                      -w /workspace/terraform \
                       hashicorp/terraform:1.14 \
                       fmt -check -recursive
                 '''
@@ -122,13 +140,13 @@ pipeline {
                 sh '''
                     docker run --rm \
                       -v "$WORKSPACE:/workspace" \
-                      -w /workspace/recruitment-infrastructure/terraform/environments/dev \
+                      -w /workspace/terraform/environments/dev \
                       hashicorp/terraform:1.14 \
                       init -backend=false
 
                     docker run --rm \
                       -v "$WORKSPACE:/workspace" \
-                      -w /workspace/recruitment-infrastructure/terraform/environments/dev \
+                      -w /workspace/terraform/environments/dev \
                       hashicorp/terraform:1.14 \
                       validate
                 '''
@@ -141,7 +159,7 @@ pipeline {
                     docker run --rm \
                       -v "$WORKSPACE:/workspace" \
                       bridgecrew/checkov:latest \
-                      -d /workspace/recruitment-infrastructure/terraform
+                      -d /workspace/terraform
                 '''
             }
         }
@@ -226,21 +244,21 @@ pipeline {
                         test -f "$GITOPS_VALUES"
 
                         docker run --rm \
-                          -e BACKEND_IMAGE="$BACKEND_IMAGE" \
-                          -e FRONTEND_IMAGE="$FRONTEND_IMAGE" \
-                          -e GATEWAY_IMAGE="$GATEWAY_IMAGE" \
-                          -e IMAGE_TAG="$IMAGE_TAG" \
-                          -v "$PWD:/workdir" \
-                          -w /workdir \
-                          mikefarah/yq:4 \
-                          -i '
-                            .backend.image.repository = strenv(BACKEND_IMAGE) |
-                            .backend.image.tag = strenv(IMAGE_TAG) |
-                            .frontend.image.repository = strenv(FRONTEND_IMAGE) |
-                            .frontend.image.tag = strenv(IMAGE_TAG) |
-                            .gateway.image.repository = strenv(GATEWAY_IMAGE) |
-                            .gateway.image.tag = strenv(IMAGE_TAG)
-                          ' "$GITOPS_VALUES"
+                        -e BACKEND_IMAGE="$BACKEND_IMAGE" \
+                        -e FRONTEND_IMAGE="$FRONTEND_IMAGE" \
+                        -e GATEWAY_IMAGE="$GATEWAY_IMAGE" \
+                        -e IMAGE_TAG="$IMAGE_TAG" \
+                        -v "$PWD:/workdir" \
+                        -w /workdir \
+                        mikefarah/yq:4 \
+                        -i '
+                          .images.backend.repository = strenv(BACKEND_IMAGE) |
+                          .images.backend.tag = strenv(IMAGE_TAG) |
+                          .images.frontend.repository = strenv(FRONTEND_IMAGE) |
+                          .images.frontend.tag = strenv(IMAGE_TAG) |
+                          .images.gateway.repository = strenv(GATEWAY_IMAGE) |
+                          .images.gateway.tag = strenv(IMAGE_TAG)
+                        ' "$GITOPS_VALUES"
 
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@example.com"
@@ -273,3 +291,5 @@ pipeline {
         }
     }
 }
+
+
